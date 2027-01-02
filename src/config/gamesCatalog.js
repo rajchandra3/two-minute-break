@@ -392,3 +392,26 @@ export function getRecentlyPlayed(limit = 6) {
     .map((id) => getGameById(id))
     .filter(Boolean);
 }
+
+export function toDirectPlayHref(href = '') {
+  if (typeof href !== 'string' || !href.trim()) return '/';
+  const raw = href.trim();
+  const qIndex = raw.indexOf('?');
+  const pathPart = qIndex >= 0 ? raw.slice(0, qIndex) : raw;
+  const queryPart = qIndex >= 0 ? raw.slice(qIndex) : '';
+  if (/\/play\/?$/i.test(pathPart)) {
+    const cleanPlay = pathPart.endsWith('/') ? pathPart : `${pathPart}/`;
+    return `${cleanPlay}${queryPart}`;
+  }
+  const normalized = pathPart.endsWith('/') ? pathPart : `${pathPart}/`;
+  if (normalized === '/') return `/${queryPart}`;
+  return `${normalized}play/${queryPart}`;
+}
+
+export function getDirectPlayHref(gameOrHref) {
+  if (typeof gameOrHref === 'string') return toDirectPlayHref(gameOrHref);
+  if (gameOrHref && typeof gameOrHref.href === 'string') {
+    return toDirectPlayHref(gameOrHref.href);
+  }
+  return '/';
+}

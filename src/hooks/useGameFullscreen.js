@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { trackFtuePlayReady } from '../services/analytics.js';
 
 export const PLAYABLE_BASE_PATHS = Object.freeze([
   '/color-tile/',
@@ -166,6 +167,12 @@ export function useGameFullscreen(
   }, []);
 
   useEffect(() => {
+    if (isFullscreen && typeof window !== 'undefined') {
+      trackFtuePlayReady(window.location?.pathname || '', window);
+    }
+  }, [isFullscreen]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onPopState = () => {
       const route = resolvePlayableRoute(window.location.pathname || '');
@@ -197,6 +204,12 @@ export function useFocusPlayUrlSync(focusMode, setFocusMode, { onPopExit = null 
   focusModeRef.current = focusMode;
   const onPopExitRef = useRef(onPopExit);
   onPopExitRef.current = onPopExit;
+
+  useEffect(() => {
+    if (focusMode && typeof window !== 'undefined') {
+      trackFtuePlayReady(window.location?.pathname || '', window);
+    }
+  }, [focusMode]);
 
   useEffect(() => {
     if (prevFocusRef.current === focusMode) return;

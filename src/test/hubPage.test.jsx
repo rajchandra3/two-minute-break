@@ -223,7 +223,7 @@ describe('gamesCatalog & HubPage', () => {
     expect(screen.getByTestId('hub-search-input').closest('search')).not.toBeNull();
 
     // Standard non-repetitive footer & zero passive page ads anywhere on Hub or AppShell
-    expect(screen.getByText('v5.65.0')).toBeInTheDocument();
+    expect(screen.getByText('v5.66.0')).toBeInTheDocument();
     expect(screen.getByText('Free browser games')).toBeInTheDocument();
     expect(screen.getByText('games.rajchandra.me')).toBeInTheDocument();
     expect(screen.queryByTestId('ad-dummy-toggle-btn')).not.toBeInTheDocument();
@@ -570,7 +570,7 @@ describe('gamesCatalog & HubPage', () => {
     const recentSection = screen.getByTestId('hub-recently-played');
     expect(recentSection).toBeInTheDocument();
     const recentSnake = screen.getByTestId('recent-game-snake-zen');
-    expect(recentSnake).toHaveAttribute('href', '/games/snake-zen/');
+    expect(recentSnake).toHaveAttribute('href', '/games/snake-zen/play/');
     recentSnake.addEventListener('click', (e) => e.preventDefault());
     fireEvent.click(recentSnake);
     expect(trackSpy).toHaveBeenCalledWith('hub_game_selected', {

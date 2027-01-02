@@ -99,7 +99,7 @@ describe('shareCard service', () => {
 
   it('builds challenge URLs with attribution and optional sender', () => {
     const url = buildChallengeUrl({ gameId: 'snake-zen', score: 370.4, playerName: 'Raj Chandra' });
-    expect(url).toContain('https://games.rajchandra.me/games/snake-zen/?challenge=370');
+    expect(url).toContain('https://games.rajchandra.me/games/snake-zen/play/?challenge=370');
     expect(url).toContain('from=Raj');
     expect(url).toContain('utm_source=share');
     expect(url).toContain('utm_campaign=snake-zen');

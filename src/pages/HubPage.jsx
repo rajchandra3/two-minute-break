@@ -13,18 +13,27 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../components/AppShell.jsx';
 import { CgpaWelcomeBanner } from '../components/CgpaWelcomeBanner.jsx';
+import { SquadBoardBar } from '../components/SquadBoardBar.jsx';
 import {
   GAME_CATEGORIES,
   STUDY_BREAK_GAMES,
   filterGames,
   filterGamesByCategory,
+  getDirectPlayHref,
   getFeaturedGameOfDay,
   getRecentlyPlayed,
 } from '../config/gamesCatalog.js';
 import { HUB_FAQS } from '../config/seoMetadata.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { trackEvent, trackUsageAction } from '../services/analytics.js';
+import {
+  DAILY_RANKED_ATTEMPTS,
+  getDailyModifier,
+  getIstCountdownLabel,
+  readDailyBreakState,
+} from '../services/dailyBreak.js';
 import { playClickSound } from '../services/sound.js';
+import { readStudyBreakProfile } from '../services/studyBreakProfile.js';
 
 const CATEGORY_LABELS = {
   all: 'All',
@@ -352,23 +361,37 @@ export function HubPage() {
                   : 'space-y-5'
               }
             >
-              {showGameOfDay && (
+              {showGameOfDay && (() => {
+                const dailyMod = getDailyModifier();
+                const dailyState = readDailyBreakState();
+                const localProf = readStudyBreakProfile();
+                return (
                 <div data-testid="hub-game-of-day" className="space-y-3 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Star
-                      className="h-5 w-5 shrink-0 fill-[#FFC943] text-[#D99B16] dark:text-[#FFC943]"
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
-                    <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--gh-ink)]">
-                      Game of the Day
-                    </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Star
+                        className="h-5 w-5 shrink-0 fill-[#FFC943] text-[#D99B16] dark:text-[#FFC943]"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--gh-ink)]">
+                        Game of the Day
+                      </h2>
+                    </div>
+                    <div
+                      data-testid="hub-daily-modifier-pill"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#E5A91A]/45 bg-[#FFF6D6] dark:bg-[#243252] px-2.5 py-0.5 text-[11px] font-bold text-[#975A16] dark:text-[#FFE066]"
+                    >
+                      <span>{dailyMod.badge}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{getIstCountdownLabel()}</span>
+                    </div>
                   </div>
 
                   <article className="gh-card relative overflow-hidden p-3.5 sm:p-4 bg-gradient-to-br from-[#F4FAFE] via-[var(--gh-surface)] to-[#FFF9EC] dark:from-[#1B2D4A] dark:via-[#1B263E] dark:to-[#172236]">
                     <div className="flex flex-row items-center gap-3.5 sm:gap-4">
                       <a
-                        href={featuredGame.href}
+                        href={getDirectPlayHref(featuredGame)}
                         aria-label={`Play ${featuredGame.title}`}
                         onClick={() => handleLaunchGame(featuredGame, 'game_of_day')}
                         className="gh-app-squircle h-24 w-24 sm:h-28 sm:w-32 shrink-0 rounded-[18px] block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
@@ -379,7 +402,7 @@ export function HubPage() {
                           width="128"
                           height="128"
                           decoding="async"
-                          draggable={false}
+                          draggable="false"
                           className="block h-full w-full object-cover select-none"
                         />
                       </a>
@@ -399,9 +422,9 @@ export function HubPage() {
                           </p>
                         </div>
 
-                        <div className="pt-0.5">
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
                           <a
-                            href={featuredGame.href}
+                            href={getDirectPlayHref(featuredGame)}
                             data-testid="hub-featured-play-btn"
                             onClick={() => handleLaunchGame(featuredGame, 'game_of_day')}
                             className="gh-btn-primary px-4 sm:px-5 py-2 text-sm"
@@ -409,12 +432,45 @@ export function HubPage() {
                             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                             <span>Play Now</span>
                           </a>
+
+                          <a
+                            href="/games/cube-runner-3d/play/?daily=1"
+                            data-testid="hub-daily-seed-btn"
+                            onClick={() => {
+                              playClickSound();
+                              trackEvent('hub_game_selected', {
+                                game_id: 'cube-runner-3d',
+                                source: 'daily_seed_card',
+                                category: 'reflex',
+                              });
+                            }}
+                            className="gh-btn-secondary px-3.5 py-2 text-xs font-bold"
+                          >
+                            <span>
+                              {dailyState.bestScore > 0
+                                ? `Prism Daily · ${dailyState.bestScore.toLocaleString()} pts`
+                                : `Prism Daily Seed (${DAILY_RANKED_ATTEMPTS} tries)`}
+                            </span>
+                          </a>
                         </div>
+
+                        {(localProf.dailyStreak > 0 || localProf.streakFreezes > 0) && (
+                          <div
+                            data-testid="hub-daily-streak-meta"
+                            className="text-[11px] font-semibold text-[var(--gh-muted)]"
+                          >
+                            {localProf.dailyStreak}d streak
+                            {localProf.streakFreezes > 0
+                              ? ` · ${localProf.streakFreezes} streak shield${localProf.streakFreezes === 1 ? '' : 's'} ready`
+                              : ' · 5d streak earns a shield'}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </article>
                 </div>
-              )}
+                );
+              })()}
 
               {showRecentlyPlayed && (
                 <div data-testid="hub-recently-played" className="space-y-3 min-w-0">
@@ -442,7 +498,7 @@ export function HubPage() {
                     {recentGames.slice(0, showGameOfDay ? 3 : 6).map((game) => (
                       <a
                         key={game.id}
-                        href={game.href}
+                        href={getDirectPlayHref(game)}
                         data-testid={`recent-game-${game.id}`}
                         onClick={() => handleLaunchGame(game, 'recently_played')}
                         className="gh-card group flex items-center justify-between gap-3 rounded-2xl p-2 sm:p-2.5 transition-transform duration-150 sm:hover:-translate-y-0.5 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
@@ -479,6 +535,14 @@ export function HubPage() {
                 </div>
               )}
             </div>
+          )}
+
+          {/* Friends Squad Board (Group-Chat Rivalry) */}
+          {!hasActiveSearch && activeCategory === 'all' && (
+            <SquadBoardBar
+              invitePath="/"
+              playerName={auth?.user?.displayName || auth?.user?.name || ''}
+            />
           )}
 
           {/* Mood Quick-Pick Cards ("Your next break") */}
@@ -565,7 +629,7 @@ export function HubPage() {
                     className="min-w-0"
                   >
                     <a
-                      href={game.href}
+                      href={getDirectPlayHref(game)}
                       aria-label={game.title}
                       data-testid={`play-game-${game.id}`}
                       onClick={() =>

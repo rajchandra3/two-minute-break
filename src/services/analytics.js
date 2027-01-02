@@ -3,7 +3,7 @@ import { reportGameCompletion } from './api.js';
 
 export const DEFAULT_GA_MEASUREMENT_ID = 'G-MCNWDRV68J';
 export const PRODUCTION_HOST = 'games.rajchandra.me';
-export const APP_VERSION = pkg.version || '5.65.0';
+export const APP_VERSION = pkg.version || '5.66.0';
 export const KEY_METRIC_EVENTS = Object.freeze(['game_started', 'game_completed']);
 
 const LAUNCH_SOURCE_STORAGE_KEY = 'color_tile_launch_source';
@@ -58,6 +58,16 @@ const BEACON_EVENTS = new Set([
   'cgpa_welcome_cta_clicked',
   'challenge_landing',
   'score_shared',
+  'ftue_play_screen_ready',
+  'ftue_first_run_completed',
+  'ftue_second_run_completed',
+  'ftue_challenge_landed',
+  'second_person_converted',
+  'daily_break_started',
+  'daily_break_completed',
+  'squad_created',
+  'squad_joined',
+  'squad_score_synced',
 ]);
 
 const CGPA_UNIVERSITY_LABELS = Object.freeze({
@@ -116,6 +126,8 @@ const REDACTED_QUERY_KEYS = new Set([
   'from',
   'u',
   'challenge',
+  'squad',
+  'daily',
   'focus',
   'category',
   'pwa_launch',
@@ -986,4 +998,50 @@ export function resetAnalyticsForTest() {
 
 export function isAnalyticsInitialized() {
   return initialized;
+}
+
+const FTUE_READY_KEY = 'tmb_ftue_play_ready_v1';
+const FTUE_RUN_COUNT_KEY = 'tmb_ftue_run_count_v1';
+
+export function trackFtuePlayReady(
+  gameId = '',
+  win = typeof window !== 'undefined' ? window : null
+) {
+  if (!win) return false;
+  try {
+    if (win.sessionStorage?.getItem?.(FTUE_READY_KEY) === '1') return false;
+    win.sessionStorage?.setItem?.(FTUE_READY_KEY, '1');
+  } catch {
+    // Continue best-effort if sessionStorage is unavailable
+  }
+  const normalized = normalizeGameId(gameId);
+  trackEvent(
+    'ftue_play_screen_ready',
+    normalized ? { game_id: normalized } : {},
+    { win, doc: win?.document }
+  );
+  return true;
+}
+
+export function trackFtueRunCompleted(
+  gameId = '',
+  win = typeof window !== 'undefined' ? window : null
+) {
+  if (!win) return 0;
+  let count = 1;
+  try {
+    const prev = Math.max(0, Math.floor(Number(win.sessionStorage?.getItem?.(FTUE_RUN_COUNT_KEY)) || 0));
+    count = prev + 1;
+    win.sessionStorage?.setItem?.(FTUE_RUN_COUNT_KEY, String(count));
+  } catch {
+    return 0;
+  }
+  const normalized = normalizeGameId(gameId);
+  const payload = normalized ? { game_id: normalized } : {};
+  if (count === 1) {
+    trackEvent('ftue_first_run_completed', payload, { win, doc: win?.document });
+  } else if (count === 2) {
+    trackEvent('ftue_second_run_completed', payload, { win, doc: win?.document });
+  }
+  return count;
 }

@@ -4,6 +4,19 @@ export const SHARE_ORIGIN = 'https://games.rajchandra.me';
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1350;
 export const CHALLENGE_STORAGE_PREFIX = 'gh_challenge_';
+export const CHALLENGE_CONVERTED_PREFIX = 'gh_challenge_conv_';
+export const CHALLENGE_LANDED_PREFIX = 'gh_challenge_landed_';
+const ACTIVE_SQUAD_STORAGE_KEY = 'gh_active_squad_v1';
+
+export function toDirectPlayPath(path = '/') {
+  if (typeof path !== 'string' || !path.trim()) return '/';
+  const trimmed = path.trim();
+  if (/\/play\/?$/i.test(trimmed)) {
+    return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+  }
+  const base = trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+  return base === '/' ? '/' : `${base}play/`;
+}
 export const MAX_PLAYER_NAME_LEN = 18;
 
 const FONT_DISPLAY = '"Baloo 2", system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -79,17 +92,37 @@ export function beatsTarget(gameId, score, target, unit) {
   return isLowerBetter ? s > 0 && s < t : s > t;
 }
 
-export function buildChallengeUrl({ gameId, score, playerName = '' }) {
+export function buildChallengeUrl({
+  gameId,
+  score,
+  playerName = '',
+  squadCode = '',
+  win = typeof window !== 'undefined' ? window : null,
+}) {
   const game = getShareGame(gameId);
   const params = new URLSearchParams();
   params.set('challenge', String(Math.max(0, Math.round(Number(score) || 0))));
   const name = sanitizePlayerName(playerName);
   if (name) params.set('from', name);
+  let resolvedSquad = typeof squadCode === 'string' ? squadCode.trim().toUpperCase() : '';
+  if (!resolvedSquad && win?.localStorage) {
+    try {
+      const saved = JSON.parse(win.localStorage.getItem(ACTIVE_SQUAD_STORAGE_KEY) || 'null');
+      if (saved && typeof saved.code === 'string') {
+        resolvedSquad = saved.code.trim().toUpperCase();
+      }
+    } catch {
+      // Ignore invalid storage
+    }
+  }
+  if (/^[A-Z0-9]{4,10}$/.test(resolvedSquad)) {
+    params.set('squad', resolvedSquad);
+  }
   params.set('ref', 'share_card');
   params.set('utm_source', 'share');
   params.set('utm_medium', 'score_card');
   params.set('utm_campaign', String(gameId).replace(/[^a-z0-9-]/gi, '') || 'game');
-  return `${SHARE_ORIGIN}${game.path}?${params.toString()}`;
+  return `${SHARE_ORIGIN}${toDirectPlayPath(game.path)}?${params.toString()}`;
 }
 
 /** Read `?challenge=` / `?from=` and persist it per game for the session. */
@@ -102,7 +135,45 @@ export function captureChallengeFromUrl(gameId, win = typeof window !== 'undefin
     if (!raw || !Number.isFinite(target) || target <= 0 || target > 10_000_000) return null;
     const challenge = { gameId, target, from: sanitizePlayerName(params.get('from') || '') };
     win.sessionStorage?.setItem?.(`${CHALLENGE_STORAGE_PREFIX}${gameId}`, JSON.stringify(challenge));
+    const landedKey = `${CHALLENGE_LANDED_PREFIX}${gameId}`;
+    if (win.sessionStorage?.getItem?.(landedKey) !== '1') {
+      win.sessionStorage?.setItem?.(landedKey, '1');
+      trackEvent('ftue_challenge_landed', { game_id: gameId, target_score: target }, { win });
+    }
     return challenge;
+  } catch {
+    return null;
+  }
+}
+
+export function recordChallengeConversion(
+  { gameId, score, unit } = {},
+  win = typeof window !== 'undefined' ? window : null
+) {
+  if (!win || !gameId) return null;
+  const numeric = Number(score);
+  if (!Number.isFinite(numeric) || numeric <= 0) return null;
+  const active = readActiveChallenge(gameId, win);
+  if (!active || !Number.isFinite(Number(active.target))) return null;
+  try {
+    const convKey = `${CHALLENGE_CONVERTED_PREFIX}${gameId}`;
+    const alreadyConverted = win.sessionStorage?.getItem?.(convKey) === '1';
+    const didBeat = beatsTarget(gameId, numeric, active.target, unit);
+    if (!alreadyConverted) {
+      win.sessionStorage?.setItem?.(convKey, '1');
+      trackEvent(
+        'second_person_converted',
+        {
+          game_id: gameId,
+          target_score: active.target,
+          achieved_score: Math.round(numeric),
+          beat_challenge: didBeat,
+        },
+        { win }
+      );
+      return { converted: true, beatChallenge: didBeat, target: active.target };
+    }
+    return { converted: false, beatChallenge: didBeat, target: active.target };
   } catch {
     return null;
   }

@@ -30,10 +30,21 @@ import { useRewardedShowcase } from '../hooks/useRewardedShowcase.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { unlockActionAds } from '../services/adsManager.js';
 import {
+  trackEvent,
   trackGameCompleted,
   trackGameStarted,
   trackUsageAction,
 } from '../services/analytics.js';
+import {
+  DAILY_RANKED_ATTEMPTS,
+  createSeededRng,
+  getDailyBreakSeedKey,
+  getDailyModifier,
+  getIstCountdownLabel,
+  isDailyBreakUrl,
+  readDailyBreakState,
+  recordDailyBreakRun,
+} from '../services/dailyBreak.js';
 import {
   LANE_WIDTH,
   PRISM_RUSH_STATES,
@@ -373,6 +384,13 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
   const [profileSnapshot, setProfileSnapshot] = useState(() => readStudyBreakProfile());
   const [burstTick, setBurstTick] = useState(0);
   const [burstVariant, setBurstVariant] = useState('win');
+  const [isDailyTrack, setIsDailyTrack] = useState(() => isDailyBreakUrl());
+  const [dailyBreakState, setDailyBreakState] = useState(() => readDailyBreakState());
+  const dailyModifier = getDailyModifier();
+
+  const isDailyTrackRef = useRef(isDailyTrack);
+  isDailyTrackRef.current = isDailyTrack;
+  const runRngRef = useRef(Math.random);
 
   const stageDomRef = useRef(null);
   const distTextRef = useRef(null);
@@ -496,6 +514,13 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
       setLastXpEarned(earnedXp);
     }
     setProfileSnapshot(rec?.profile || readStudyBreakProfile());
+    if (firstDeathInRun && isDailyTrackRef.current) {
+      const nextDaily = recordDailyBreakRun({
+        score: endedState.score,
+        distance: Math.round(endedState.distance),
+      });
+      setDailyBreakState(nextDaily);
+    }
 
     const beatPersonalBest = endedState.score > 0 && endedState.score > priorBest;
     if (beatPersonalBest) {
@@ -553,7 +578,7 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
       const curr = stateRef.current;
       if (normalizeRunnerStatus(curr.status) !== PRISM_RUSH_STATES.PLAYING) return;
 
-      const { state: nextState, events } = stepRunnerSimulation(curr, dt);
+      const { state: nextState, events } = stepRunnerSimulation(curr, dt, runRngRef.current);
       stateRef.current = nextState;
       sceneRef.current?.syncState(nextState);
       syncDomHudFast(nextState);
@@ -690,10 +715,17 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
   }, [clearCountdownTimer]);
 
   const startFreshRun = useCallback(
-    ({ isRestart = false } = {}) => {
+    ({ isRestart = false, dailyOverride = undefined } = {}) => {
       clearCountdownTimer();
       playClickSound();
-      const base = createRunnerState(stateRef.current.mode);
+      const useDaily =
+        typeof dailyOverride === 'boolean' ? dailyOverride : isDailyTrackRef.current;
+      const mod = getDailyModifier();
+      runRngRef.current = useDaily
+        ? createSeededRng(getDailyBreakSeedKey())
+        : Math.random;
+      const activeMode = useDaily ? mod.runnerMode : stateRef.current.mode;
+      const base = createRunnerState(activeMode, runRngRef.current);
       const playingState = transitionRunnerStatus(base, PRISM_RUSH_STATES.PLAYING);
       particles2DRef.current = [];
       startedAtRef.current = Date.now();
@@ -708,6 +740,13 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
       syncDomHudFast(playingState);
       resetExitPreference();
       enterFullscreen();
+      if (useDaily) {
+        trackEvent('daily_break_started', {
+          game_id: 'cube_runner_3d',
+          modifier: mod.title,
+          restart: isRestart,
+        });
+      }
       trackGameStarted({
         gameId: 'cube-runner-3d',
         mode: playingState.mode,
@@ -1205,6 +1244,62 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
                       </p>
                     </div>
 
+                    {/* Endless vs 24h Shared Daily Seed Toggle */}
+                    <div
+                      data-testid="prism-track-mode-toggle"
+                      className="grid w-full grid-cols-2 gap-1.5 rounded-full border border-[#986BFF]/40 bg-[#0D1638]/90 p-1 backdrop-blur-md"
+                    >
+                      <button
+                        type="button"
+                        data-testid="prism-mode-endless"
+                        aria-pressed={!isDailyTrack}
+                        onClick={() => {
+                          playClickSound();
+                          setIsDailyTrack(false);
+                        }}
+                        className={`rounded-full px-3 py-2 text-xs font-bold transition-colors ${
+                          !isDailyTrack
+                            ? 'bg-[#00E5FF] text-[#080F27] shadow-[0_0_14px_rgba(0,229,255,0.35)]'
+                            : 'text-[#A8B3CE] hover:text-[#F7F9FF]'
+                        }`}
+                      >
+                        Endless Run
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="prism-mode-daily"
+                        aria-pressed={isDailyTrack}
+                        onClick={() => {
+                          playClickSound();
+                          setIsDailyTrack(true);
+                        }}
+                        className={`rounded-full px-3 py-2 text-xs font-bold transition-colors ${
+                          isDailyTrack
+                            ? 'bg-[#FFC928] text-[#080F27] shadow-[0_0_14px_rgba(255,201,40,0.38)]'
+                            : 'text-[#A8B3CE] hover:text-[#F7F9FF]'
+                        }`}
+                      >
+                        Daily Track · {dailyModifier.dayShort}
+                      </button>
+                    </div>
+
+                    {isDailyTrack && (
+                      <div
+                        data-testid="prism-daily-track-meta"
+                        className="w-full rounded-2xl border border-[#FFC928]/40 bg-[#141E46]/90 px-3.5 py-2 text-xs text-[#D7E0F8]"
+                      >
+                        <div className="flex items-center justify-between gap-2 font-bold text-[#FFE066]">
+                          <span>{dailyModifier.badge}</span>
+                          <span>{getIstCountdownLabel()}</span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#A8B3CE]">
+                          {dailyBreakState.bestScore > 0
+                            ? `Today's Ranked Best: ${dailyBreakState.bestScore.toLocaleString()} pts · ${dailyBreakState.rankedAttemptsLeft}/${DAILY_RANKED_ATTEMPTS} ranked left`
+                            : `Same track for everyone today · First ${DAILY_RANKED_ATTEMPTS} runs count`}
+                        </div>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       data-testid="cube-start-btn"
@@ -1212,7 +1307,7 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
                       className="inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-full border-2 border-[#FFF1A8]/85 bg-gradient-to-b from-[#FFE259] to-[#FFB81C] px-8 py-3 font-display text-lg font-bold text-[#080F27] shadow-[0_4px_0_#C48200,0_10px_28px_rgba(255,201,40,0.42)] transition-transform duration-150 hover:brightness-105 active:translate-y-0.5 active:scale-[0.99]"
                     >
                       <Play className="h-5 w-5 fill-current" aria-hidden="true" />
-                      <span>Start Run</span>
+                      <span>{isDailyTrack ? 'Start Daily Track' : 'Start Run'}</span>
                     </button>
 
                     <div
@@ -1423,6 +1518,30 @@ export function GameCubeRunner3DPage({ initialMode = 'zen', initialState = null 
                             </div>
                           </div>
                         </div>
+
+                        {/* Daily Track Ranked Summary (when playing Today's Shared Seed) */}
+                        {isDailyTrack && (
+                          <div
+                            data-testid="prism-daily-result-card"
+                            className="rounded-2xl border border-[#FFC928]/45 bg-[#161F48]/95 px-4 py-2.5 text-left"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-bold text-[#FFE066]">
+                                {dailyModifier.badge}
+                              </span>
+                              <span className="tabular-nums text-[#A8B3CE]">
+                                {dailyBreakState.rankedAttemptsLeft}/{DAILY_RANKED_ATTEMPTS} ranked left
+                              </span>
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-[#D7E0F8]">
+                              Today&apos;s Ranked Best:{' '}
+                              <span className="font-bold text-[#F7F9FF]">
+                                {dailyBreakState.bestScore.toLocaleString()} pts
+                              </span>{' '}
+                              · {getIstCountdownLabel()}
+                            </div>
+                          </div>
+                        )}
 
                         {/* D. Real XP Progression */}
                         <div

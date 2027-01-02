@@ -1,4 +1,6 @@
-import { trackLevelUp } from './analytics.js';
+import { trackFtueRunCompleted, trackLevelUp } from './analytics.js';
+import { recordChallengeConversion } from './shareCard.js';
+import { captureSquadFromUrl, syncActiveSquadScore } from './squads.js';
 
 export const STUDY_BREAK_PROFILE_KEY = 'study_break_profile_v1';
 export const STUDY_BREAK_PROFILE_EVENT = 'sb-profile-change';
@@ -20,10 +22,15 @@ export function getLevelTierTitle(level = 1) {
   return tier ? tier.title : 'Novice';
 }
 
+export const MAX_STREAK_FREEZES = 2;
+export const STREAK_FREEZE_MILESTONE_DAYS = 5;
+
 const DEFAULT_PROFILE = Object.freeze({
   xp: 0,
   level: 1,
   dailyStreak: 0,
+  streakFreezes: 0,
+  lastFreezeUsedDate: '',
   lastPlayedDate: '',
   gamesPlayedToday: 0,
   totalSessions: 0,
@@ -42,11 +49,16 @@ export function getIstDateKey(date = new Date()) {
   }).format(safeDate);
 }
 
-function getPreviousDateKey(dateKey) {
+function getOffsetDateKey(dateKey, offsetDays = -1) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
   if (!match) return '';
-  const utcPrev = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) - 86400000;
-  return new Date(utcPrev).toISOString().slice(0, 10);
+  const utcTarget =
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) + offsetDays * 86400000;
+  return new Date(utcTarget).toISOString().slice(0, 10);
+}
+
+function getPreviousDateKey(dateKey) {
+  return getOffsetDateKey(dateKey, -1);
 }
 
 export function getLevelProgress(xp = 0) {
@@ -93,6 +105,12 @@ export function readStudyBreakProfile(win = typeof window !== 'undefined' ? wind
       xp,
       level,
       dailyStreak: Math.max(0, Math.floor(Number(parsed.dailyStreak) || 0)),
+      streakFreezes: Math.min(
+        MAX_STREAK_FREEZES,
+        Math.max(0, Math.floor(Number(parsed.streakFreezes) || 0))
+      ),
+      lastFreezeUsedDate:
+        typeof parsed.lastFreezeUsedDate === 'string' ? parsed.lastFreezeUsedDate : '',
       lastPlayedDate: typeof parsed.lastPlayedDate === 'string' ? parsed.lastPlayedDate : '',
       gamesPlayedToday: Math.max(0, Math.floor(Number(parsed.gamesPlayedToday) || 0)),
       totalSessions: Math.max(0, Math.floor(Number(parsed.totalSessions) || 0)),
@@ -123,6 +141,7 @@ export function recordGameResult(
   const previousLevel = prev.level;
   const todayIst = getIstDateKey(now);
   const yesterdayIst = getPreviousDateKey(todayIst);
+  const twoDaysAgoIst = getOffsetDateKey(todayIst, -2);
 
   const safeXpGain = Math.max(0, Math.round(Number(xpEarned) || 0));
   const nextXp = prev.xp + safeXpGain;
@@ -130,6 +149,10 @@ export function recordGameResult(
   const shouldIncrement = incrementSession !== false;
 
   let nextDailyStreak = prev.dailyStreak || 0;
+  let nextStreakFreezes = prev.streakFreezes || 0;
+  let nextLastFreezeUsedDate = prev.lastFreezeUsedDate || '';
+  let streakFreezeUsed = false;
+  let streakFreezeEarned = false;
   let nextGamesPlayedToday = prev.gamesPlayedToday || 0;
   let nextLastPlayedDate = prev.lastPlayedDate || '';
   let nextTotalSessions = prev.totalSessions || 0;
@@ -143,6 +166,34 @@ export function recordGameResult(
     } else if (prev.lastPlayedDate && prev.lastPlayedDate === yesterdayIst) {
       nextDailyStreak = (prev.dailyStreak || 0) + 1;
       nextGamesPlayedToday = 1;
+      if (
+        nextDailyStreak > 0 &&
+        nextDailyStreak % STREAK_FREEZE_MILESTONE_DAYS === 0 &&
+        nextStreakFreezes < MAX_STREAK_FREEZES
+      ) {
+        nextStreakFreezes += 1;
+        streakFreezeEarned = true;
+      }
+    } else if (
+      prev.lastPlayedDate &&
+      prev.lastPlayedDate === twoDaysAgoIst &&
+      (prev.streakFreezes || 0) > 0 &&
+      (prev.dailyStreak || 0) > 0
+    ) {
+      // Forgiving Streak Freeze: protects a player's streak across a 1-day gap
+      nextStreakFreezes = Math.max(0, (prev.streakFreezes || 0) - 1);
+      nextLastFreezeUsedDate = yesterdayIst;
+      streakFreezeUsed = true;
+      nextDailyStreak = (prev.dailyStreak || 0) + 1;
+      nextGamesPlayedToday = 1;
+      if (
+        nextDailyStreak > 0 &&
+        nextDailyStreak % STREAK_FREEZE_MILESTONE_DAYS === 0 &&
+        nextStreakFreezes < MAX_STREAK_FREEZES
+      ) {
+        nextStreakFreezes += 1;
+        streakFreezeEarned = true;
+      }
     } else {
       nextDailyStreak = 1;
       nextGamesPlayedToday = 1;
@@ -203,6 +254,8 @@ export function recordGameResult(
     xp: nextXp,
     level: nextLevel,
     dailyStreak: nextDailyStreak,
+    streakFreezes: nextStreakFreezes,
+    lastFreezeUsedDate: nextLastFreezeUsedDate,
     lastPlayedDate: nextLastPlayedDate,
     gamesPlayedToday: nextGamesPlayedToday,
     totalSessions: nextTotalSessions,
@@ -257,7 +310,29 @@ export function recordGameResult(
     );
   }
 
-  return { profile, isNewBest, leveledUp, previousLevel };
+  if (shouldIncrement && hasValidGameId) {
+    const resolvedId =
+      typeof leaderboardGameId === 'string' && leaderboardGameId.trim()
+        ? leaderboardGameId.trim()
+        : gameId.trim();
+    trackFtueRunCompleted(resolvedId, win);
+    recordChallengeConversion({ gameId: resolvedId, score: numericScore }, win);
+    captureSquadFromUrl(win);
+    if (Number.isFinite(numericScore) && numericScore > 0) {
+      Promise.resolve(syncActiveSquadScore({ gameId: resolvedId, score: numericScore }, win)).catch(
+        () => {}
+      );
+    }
+  }
+
+  return {
+    profile,
+    isNewBest,
+    leveledUp,
+    previousLevel,
+    streakFreezeUsed,
+    streakFreezeEarned,
+  };
 }
 
 export function resetStudyBreakProfileForTest(
