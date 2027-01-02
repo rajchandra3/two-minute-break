@@ -935,7 +935,6 @@ export function GameStackTower3DPage({
                       playAgainLabel="Play Again"
                       playAgainTestId="stack-play-again-btn"
                       onPlayAgain={() => startRun(gameState.mode, true)}
-                      onExitFullscreen={handleEndGame}
                       extraActions={
                         <ShareScoreButton
                           gameId="stack-tower-3d"

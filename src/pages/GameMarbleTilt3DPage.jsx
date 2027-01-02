@@ -1185,7 +1185,6 @@ export function GameMarbleTilt3DPage({ initialLevelIndex = 0 } = {}) {
                         gameId="marble-tilt-3d"
                         gameTitle="Marble Tilt 3D"
                         headline={isCleared ? `Stage ${level.id} cleared` : 'Session Complete'}
-                        subheadline={`${simSnapshot.score} pts · ${starsCollected}/${totalStars} stars · ${simSnapshot.elapsedSec.toFixed(1)}s`}
                         score={simSnapshot.score}
                         scoreUnit="pts"
                         personalBest={Math.max(bestScore, simSnapshot.score)}
@@ -1193,7 +1192,7 @@ export function GameMarbleTilt3DPage({ initialLevelIndex = 0 } = {}) {
                         newBestTestId="marble-new-best"
                         xpEarned={isCleared ? 15 : simSnapshot.score > 0 ? 10 : 5}
                         highlights={[
-                          { label: 'Stars', value: `${starsCollected}/${totalStars} stars` },
+                          { label: 'Stars', value: `${starsCollected}/${totalStars}` },
                           { label: 'Time', value: `${simSnapshot.elapsedSec.toFixed(1)}s` },
                           { label: 'Falls', value: String(simSnapshot.falls || 0) },
                         ]}
@@ -1209,10 +1208,9 @@ export function GameMarbleTilt3DPage({ initialLevelIndex = 0 } = {}) {
                             </button>
                           ) : null
                         }
-                        playAgainLabel="Replay stage"
+                        playAgainLabel="Replay Stage"
                         playAgainTestId="marble-replay-stage-btn"
                         onPlayAgain={handleRestartLevel}
-                        onExitFullscreen={handleEndGame}
                         extraActions={
                           <ShareScoreButton
                             gameId="marble-tilt-3d"

@@ -869,7 +869,6 @@ export function BlitzPage() {
                 playAgainLabel="Play Blitz Again"
                 playAgainTestId="blitz-play-again-btn"
                 onPlayAgain={startBlitz}
-                onExitFullscreen={handleEndGame}
                 extraActions={
                   <ShareScoreButton
                     gameId="color-tile-blitz"

@@ -838,7 +838,6 @@ export function GameTileMatchPage({ initialMode = 'standard', initialDeck = null
                     playAgainTestId="tile-match-play-again-btn"
                     playAgainLabel="Play Again"
                     onPlayAgain={() => handleRestart(mode)}
-                    onExitFullscreen={handleEndGame}
                     extraActions={
                       <ShareScoreButton
                         gameId="tile-match"

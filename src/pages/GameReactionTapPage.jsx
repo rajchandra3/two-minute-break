@@ -1105,7 +1105,6 @@ export function GameReactionTapPage({ initialMode = 'reflex' }) {
                         playAgainTestId="reflex-restart-btn"
                         playAgainLabel="Play Again"
                         onPlayAgain={restartReflex}
-                        onExitFullscreen={handleEndGame}
                         extraActions={
                           reflexShareMoment ? (
                             <ShareScoreButton
@@ -1362,7 +1361,6 @@ export function GameReactionTapPage({ initialMode = 'reflex' }) {
                         playAgainTestId="pulse-restart-btn"
                         playAgainLabel="Play Again"
                         onPlayAgain={() => startPulseRun(true)}
-                        onExitFullscreen={handleEndGame}
                         extraActions={
                           <ShareScoreButton
                             gameId="reaction-tap"
@@ -1374,7 +1372,7 @@ export function GameReactionTapPage({ initialMode = 'reflex' }) {
                             stats={pulseShareMoment.stats}
                             playerName={playerName}
                             testId="pulse-share-btn"
-                            label="Share score"
+                            label="Share Score"
                           />
                         }
                       />

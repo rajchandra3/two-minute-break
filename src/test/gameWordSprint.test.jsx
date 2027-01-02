@@ -502,9 +502,8 @@ describe('GameWordSprintPage interactive flows', () => {
     expect(summaryCard).toHaveTextContent('Session Complete');
     expect(screen.queryByTestId('word-sprint-revive-btn')).not.toBeInTheDocument();
 
-    // Game Page button on PostGameResultCard exits fullscreen cleanly
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(arena).toHaveAttribute('data-fullscreen', 'false');
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
   });
 
   it('opens share-score-sheet from word-sprint-share-btn without leaking the Daily answer', async () => {
@@ -621,12 +620,11 @@ describe('buildWordSprintShareMoment', () => {
     expect(screen.getByTestId('word-sprint-result')).toHaveTextContent('Solved in 1/6');
     expect(screen.queryByTestId('arena-fullscreen-header')).not.toBeInTheDocument();
 
-    // Exiting fullscreen via Game Page button returns cleanly to inline gate
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(screen.queryByTestId('word-sprint-result')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
     unmount();
 
-    // In Endless mode, exiting fullscreen after solving resets the ended run
+    // In Endless mode, Play Again resets the ended run cleanly
     await act(async () => {
       render(<GameWordSprintPage initialMode="endless" initialTargetWord="ZEBRA" />);
     });
@@ -637,7 +635,6 @@ describe('buildWordSprintShareMoment', () => {
     }
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(screen.getByTestId('word-sprint-result')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(screen.queryByTestId('word-sprint-result')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
   });
 });

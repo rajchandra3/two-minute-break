@@ -1,5 +1,5 @@
 import React from 'react';
-import { Crown, Home, Play, RotateCcw, TrendingUp, Trophy } from 'lucide-react';
+import { Crown, Film, Home, RotateCcw, TrendingUp, Trophy } from 'lucide-react';
 import { GameIdentityMark } from './GameIdentityMark.jsx';
 import { getLevelProgress, readStudyBreakProfile } from '../services/studyBreakProfile.js';
 
@@ -53,6 +53,27 @@ export function PostGameResultCard({
   const resolvedBestUnit = bestUnit !== undefined ? bestUnit : scoreUnit;
   const isDark = variant === 'dark';
 
+  const statItems = [
+    ...(resolvedBest !== null
+      ? [
+          {
+            key: '__personal_best__',
+            label: bestLabel,
+            value: resolvedBestUnit ? `${resolvedBest} ${resolvedBestUnit}` : resolvedBest,
+            isBest: true,
+          },
+        ]
+      : []),
+    ...(Array.isArray(highlights) ? highlights.map((h) => ({ ...h, key: h.label })) : []),
+  ];
+  const hasOddStats = statItems.length % 2 === 1;
+
+  const secondaryActionCount =
+    (primaryAction && onPlayAgain ? 1 : 0) +
+    (extraActions ? 1 : 0) +
+    (onExitFullscreen ? 1 : 0) +
+    (showBackToGames ? 1 : 0);
+
   return (
     <div
       data-testid={testId}
@@ -104,133 +125,87 @@ export function PostGameResultCard({
         )}
       </div>
 
-      {/* Score Hero + Personal Best Comparison (Side-by-Side on Mobile & Desktop) */}
+      {/* Full-Width Score Hero (matches Prism Rush layout) */}
       <div
-        className={`grid gap-2 ${
-          resolvedBest !== null ? 'grid-cols-[1.2fr_1fr]' : 'grid-cols-1'
-        }`}
+        className={
+          isDark
+            ? 'w-full rounded-2xl border border-[#986BFF]/50 bg-gradient-to-b from-[#2B1E63]/90 to-[#191542]/95 px-4 py-3 flex flex-col items-center justify-center gap-0.5 shadow-[0_0_24px_rgba(152,107,255,0.2)]'
+            : 'w-full rounded-2xl border border-[#F6DF9F] dark:border-[#986BFF]/45 bg-[#FFF6D6] dark:bg-gradient-to-b dark:from-[#281E5D]/90 dark:to-[#18153E]/95 px-4 py-3 flex flex-col items-center justify-center gap-0.5'
+        }
       >
-        <div
-          className={
-            isDark
-              ? 'min-w-0 rounded-2xl border border-[#986BFF]/50 bg-gradient-to-b from-[#2B1E63]/90 to-[#191542]/95 px-3 py-2.5 flex flex-col items-center justify-center gap-0.5 shadow-[0_0_24px_rgba(152,107,255,0.2)]'
-              : 'min-w-0 rounded-2xl border border-[#F6DF9F] dark:border-[#986BFF]/45 bg-[#FFF6D6] dark:bg-gradient-to-b dark:from-[#281E5D]/90 dark:to-[#18153E]/95 px-3 py-2.5 flex flex-col items-center justify-center gap-0.5'
-          }
+        <span
+          className={`text-[11px] font-bold tracking-wide ${
+            isDark ? 'text-[#FFC928]' : 'text-[#975A16] dark:text-[#FFC928]'
+          }`}
         >
+          {scoreLabel}
+        </span>
+        <div className="flex items-baseline justify-center gap-1">
           <span
-            className={`text-[11px] font-bold tracking-wide ${
-              isDark ? 'text-[#FFC928]' : 'text-[#975A16] dark:text-[#FFC928]'
+            data-testid={scoreValueTestId || undefined}
+            className={`font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none ${
+              isDark ? 'text-[#F7F9FF]' : 'text-[#182B49] dark:text-[#F7F9FF]'
             }`}
           >
-            {scoreLabel}
+            {formattedScore}
           </span>
-          <div className="flex items-baseline justify-center gap-1">
+          {scoreUnit && (
             <span
-              data-testid={scoreValueTestId || undefined}
-              className={`font-display text-2xl sm:text-3xl font-bold tabular-nums leading-none ${
-                isDark ? 'text-[#F7F9FF]' : 'text-[#182B49] dark:text-[#F7F9FF]'
+              className={`font-mono text-xs font-semibold ${
+                isDark ? 'text-[#CBD5E1]' : 'text-[#744210] dark:text-[#CBD5E1]'
               }`}
             >
-              {formattedScore}
-            </span>
-            {scoreUnit && (
-              <span
-                className={`font-mono text-[11px] font-semibold ${
-                  isDark ? 'text-[#CBD5E1]' : 'text-[#744210] dark:text-[#CBD5E1]'
-                }`}
-              >
-                {scoreUnit}
-              </span>
-            )}
-          </div>
-          {isNewBest && (
-            <span
-              data-testid={newBestTestId || 'postgame-new-best'}
-              className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#22C55E] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm"
-            >
-              <TrendingUp className="h-3 w-3" aria-hidden="true" />
-              <span>{newBestLabel}</span>
+              {scoreUnit}
             </span>
           )}
         </div>
-
-        {resolvedBest !== null && (
-          <div
-            className={
-              isDark
-                ? 'min-w-0 rounded-2xl border border-[#986BFF]/30 bg-[#111B3D]/90 px-3 py-2.5 flex flex-col items-center justify-center gap-0.5'
-                : 'min-w-0 rounded-2xl border border-paper-border dark:border-[#986BFF]/30 bg-paper-surface/75 dark:bg-[#111B3D]/90 px-3 py-2.5 flex flex-col items-center justify-center gap-0.5'
-            }
+        {isNewBest && (
+          <span
+            data-testid={newBestTestId || 'postgame-new-best'}
+            className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#22C55E] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm"
           >
-            <span
-              className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                isDark ? 'text-[#A8B3CE]' : 'text-paper-muted dark:text-[#A8B3CE]'
-              }`}
-            >
-              <Crown className="h-3.5 w-3.5 shrink-0 text-[#FFC943]" aria-hidden="true" />
-              <span className="truncate">{bestLabel}</span>
-            </span>
-            <div className="flex items-baseline justify-center gap-1">
-              <span
-                className={`font-display text-xl sm:text-2xl font-bold tabular-nums leading-none ${
-                  isDark ? 'text-[#F7F9FF]' : 'text-paper-ink dark:text-[#F7F9FF]'
-                }`}
-              >
-                {resolvedBest}
-              </span>
-              {resolvedBestUnit && (
-                <span
-                  className={`font-mono text-[11px] ${
-                    isDark ? 'text-[#A8B3CE]' : 'text-paper-muted dark:text-[#A8B3CE]'
-                  }`}
-                >
-                  {resolvedBestUnit}
-                </span>
-              )}
-            </div>
-          </div>
+            <TrendingUp className="h-3 w-3" aria-hidden="true" />
+            <span>{newBestLabel}</span>
+          </span>
         )}
       </div>
 
-      {/* Game-Specific Highlights */}
-      {Array.isArray(highlights) && highlights.length > 0 && (
-        <div
-          className={`grid gap-2 ${
-            highlights.length === 2
-              ? 'grid-cols-2'
-              : highlights.length >= 4
-                ? 'grid-cols-2 sm:grid-cols-4'
-                : 'grid-cols-3'
-          }`}
-        >
-          {highlights.map((h) => (
-            <div
-              key={h.label}
-              data-testid={h.testId || undefined}
-              className={
-                isDark
-                  ? 'rounded-xl border border-[#986BFF]/30 bg-[#111B3D]/90 px-2.5 py-1.5 text-center'
-                  : 'rounded-xl border border-paper-border dark:border-[#986BFF]/30 bg-paper-surface/75 dark:bg-[#111B3D]/90 px-2.5 py-1.5 text-center'
-              }
-            >
+      {/* Unified 2-Column Stat Grid (Personal Best + Game-Specific Highlights) */}
+      {statItems.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 text-left">
+          {statItems.map((item, idx) => {
+            const isFullWidthTail = hasOddStats && idx === statItems.length - 1;
+            const cardBase = isDark
+              ? 'min-w-0 rounded-2xl border border-[#986BFF]/30 bg-[#111B3D]/90 px-3.5 py-2'
+              : 'min-w-0 rounded-2xl border border-paper-border dark:border-[#986BFF]/30 bg-paper-surface/75 dark:bg-[#111B3D]/90 px-3.5 py-2';
+            return (
               <div
-                data-testid={h.labelTestId || undefined}
-                className={`text-[10px] font-semibold truncate ${
-                  isDark ? 'text-[#A8B3CE]' : 'text-paper-muted dark:text-[#A8B3CE]'
+                key={item.key}
+                data-testid={item.testId || undefined}
+                className={`${cardBase} ${
+                  isFullWidthTail ? 'col-span-2 flex items-center justify-between gap-2' : 'flex flex-col justify-center'
                 }`}
               >
-                {h.label}
+                <div
+                  data-testid={item.labelTestId || undefined}
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold truncate ${
+                    isDark ? 'text-[#A8B3CE]' : 'text-paper-muted dark:text-[#A8B3CE]'
+                  }`}
+                >
+                  {item.isBest && <Crown className="h-3.5 w-3.5 shrink-0 text-[#FFC943]" aria-hidden="true" />}
+                  <span className="truncate">{item.label}</span>
+                </div>
+                <div
+                  data-testid={item.valueTestId || undefined}
+                  className={`font-display text-sm sm:text-base font-bold tabular-nums truncate ${
+                    isDark ? 'text-[#F7F9FF]' : 'text-paper-ink dark:text-[#F7F9FF]'
+                  }`}
+                >
+                  {item.value}
+                </div>
               </div>
-              <div
-                data-testid={h.valueTestId || undefined}
-                className={`font-mono text-xs sm:text-sm font-bold tabular-nums truncate ${
-                  isDark ? 'text-[#F7F9FF]' : 'text-paper-ink dark:text-[#F7F9FF]'
-                }`}
-              >
-                {h.value}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -270,8 +245,20 @@ export function PostGameResultCard({
         />
       </div>
 
-      {/* Standardized Actions */}
-      <div className="space-y-2 pt-0.5">
+      {/* Standardized Actions (matches Prism Rush hierarchy: Revive -> Play Again -> 2-col Share / Back) */}
+      <div className="space-y-2.5 pt-0.5">
+        {onRevive && (
+          <button
+            type="button"
+            data-testid={reviveTestId}
+            onClick={onRevive}
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#7AF4FF]/80 bg-gradient-to-b from-[#00E5FF] to-[#00B8D4] px-6 py-2.5 font-display text-sm sm:text-base font-bold text-[#080F27] shadow-[0_3px_0_#007C91,0_8px_22px_rgba(0,229,255,0.34)] transition-transform duration-150 hover:brightness-105 active:translate-y-0.5"
+          >
+            <Film className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
+            <span>{reviveLabel}</span>
+          </button>
+        )}
+
         {primaryAction ? (
           <div className="flex w-full items-center justify-center [&>*]:w-full">
             {primaryAction}
@@ -281,74 +268,67 @@ export function PostGameResultCard({
             type="button"
             data-testid={playAgainTestId}
             onClick={onPlayAgain}
-            className="gh-btn-primary min-h-[44px] w-full px-6 py-2 text-sm sm:text-base"
+            className="gh-btn-primary min-h-[48px] w-full px-6 py-2.5 text-sm sm:text-base"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{playAgainLabel}</span>
           </button>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {primaryAction && onPlayAgain && (
-            <button
-              type="button"
-              data-testid={playAgainTestId}
-              onClick={onPlayAgain}
-              className={
-                isDark
-                  ? 'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#986BFF]/40 bg-[#121A3D]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F9FF] transition-colors hover:border-[#00E5FF]/55 hover:bg-[#1A2554]'
-                  : 'gh-btn-secondary min-h-[40px] px-3.5 py-1.5 text-xs font-bold'
-              }
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{playAgainLabel}</span>
-            </button>
-          )}
-          {onRevive && (
-            <button
-              type="button"
-              data-testid={reviveTestId}
-              onClick={onRevive}
-              className={
-                isDark
-                  ? 'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#FFC928]/55 bg-[#FFC928]/15 px-3.5 py-1.5 text-xs font-bold text-[#FFE066] transition-colors hover:bg-[#FFC928]/25'
-                  : 'gh-btn-secondary min-h-[40px] px-3.5 py-1.5 text-xs font-bold dark:border-[#FFC928]/55 dark:bg-[#FFC928]/15 dark:text-[#FFE066]'
-              }
-            >
-              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              <span>{reviveLabel}</span>
-            </button>
-          )}
-          {extraActions}
-          {onExitFullscreen && (
-            <button
-              type="button"
-              data-testid={exitFullscreenTestId}
-              onClick={onExitFullscreen}
-              className={
-                isDark
-                  ? 'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#986BFF]/40 bg-[#121A3D]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F9FF] transition-colors hover:border-[#00E5FF]/55 hover:bg-[#1A2554]'
-                  : 'gh-btn-secondary min-h-[40px] px-3.5 py-1.5 text-xs font-bold'
-              }
-            >
-              <span>{exitFullscreenLabel}</span>
-            </button>
-          )}
-          {showBackToGames && (
-            <a
-              href={backHref}
-              data-testid="postgame-back-to-games-link"
-              className={
-                isDark
-                  ? 'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#986BFF]/40 bg-[#121A3D]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F9FF] transition-colors hover:border-[#00E5FF]/55 hover:bg-[#1A2554]'
-                  : 'gh-btn-secondary min-h-[40px] px-3.5 py-1.5 text-xs font-bold'
-              }
-            >
-              <Home className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Back to Games</span>
-            </a>
-          )}
-        </div>
+        {secondaryActionCount > 0 && (
+          <div
+            className={
+              secondaryActionCount === 2
+                ? 'grid grid-cols-2 gap-2.5 [&>*]:w-full [&_button]:w-full [&_button]:justify-center [&_button]:min-h-[42px]'
+                : 'flex flex-wrap items-center justify-center gap-2'
+            }
+          >
+            {primaryAction && onPlayAgain && (
+              <button
+                type="button"
+                data-testid={playAgainTestId}
+                onClick={onPlayAgain}
+                className={
+                  isDark
+                    ? 'inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#986BFF]/40 bg-[#121A3D]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F9FF] transition-colors hover:border-[#00E5FF]/55 hover:bg-[#1A2554]'
+                    : 'gh-btn-secondary min-h-[42px] px-3.5 py-1.5 text-xs font-bold'
+                }
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{playAgainLabel}</span>
+              </button>
+            )}
+            {extraActions}
+            {onExitFullscreen && (
+              <button
+                type="button"
+                data-testid={exitFullscreenTestId}
+                onClick={onExitFullscreen}
+                className={
+                  isDark
+                    ? 'inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#986BFF]/40 bg-[#121A3D]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F9FF] transition-colors hover:border-[#00E5FF]/55 hover:bg-[#1A2554]'
+                    : 'gh-btn-secondary min-h-[42px] px-3.5 py-1.5 text-xs font-bold'
+                }
+              >
+                <span>{exitFullscreenLabel}</span>
+              </button>
+            )}
+            {showBackToGames && (
+              <a
+                href={backHref}
+                data-testid="postgame-back-to-games-link"
+                className={
+                  isDark
+                    ? 'inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-[#986BFF]/40 bg-[#121A3D]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F9FF] transition-colors hover:border-[#00E5FF]/55 hover:bg-[#1A2554]'
+                    : 'gh-btn-secondary min-h-[42px] w-full px-3.5 py-1.5 text-xs font-bold'
+                }
+              >
+                <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Back to Games</span>
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

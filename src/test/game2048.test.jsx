@@ -392,9 +392,8 @@ describe('Game2048Page interactive flows', () => {
     fireEvent.click(screen.getByTestId('game-2048-pause-end-btn'));
     expect(screen.getByTestId('game-2048-over')).toHaveTextContent('Session Complete');
     expect(screen.queryByTestId('gameover-undo-2048-btn')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(screen.getByTestId('game-play-arena')).toHaveAttribute('data-fullscreen', 'false');
-    expect(screen.getByTestId('arena-inline-gate')).toBeInTheDocument();
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
   });
 
   it('shows CelebrationBurst & Keep Playing on reaching 2048 and triggers Game Over + Rewarded Extra Undo', async () => {
@@ -469,7 +468,7 @@ describe('Game2048Page interactive flows', () => {
     const gameOverCard = screen.getByTestId('game-2048-over');
     expect(gameOverCard).toBeInTheDocument();
     expect(gameOverCard).toHaveTextContent('No moves left');
-    expect(gameOverCard).toHaveTextContent('High tile');
+    expect(gameOverCard).toHaveTextContent('High Tile');
     expect(gameOverCard).toHaveTextContent('Moves');
     expect(gameOverCard).toHaveTextContent('Personal Best');
     expect(lossSoundSpy).toHaveBeenCalled();

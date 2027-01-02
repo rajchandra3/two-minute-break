@@ -324,7 +324,7 @@ describe('ShareScoreButton, ShareScoreSheet, ChallengeBanner, and route mapping'
       />
     );
     const btn = screen.getByTestId('snake-share-btn');
-    expect(btn).toHaveTextContent('Share score');
+    expect(btn).toHaveTextContent('Share Score');
     expect(btn.getAttribute('style')).toContain('background-color');
     fireEvent.pointerDown(btn);
     fireEvent.click(btn);

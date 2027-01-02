@@ -945,7 +945,6 @@ export function GameMemoryPulsePage() {
                     playAgainTestId="pulse-play-again-btn"
                     playAgainLabel="Play Again"
                     onPlayAgain={() => startNewRun(mode, true)}
-                    onExitFullscreen={handleEndGame}
                     extraActions={
                       <ShareScoreButton
                         gameId="memory-pulse"

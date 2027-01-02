@@ -304,7 +304,7 @@ describe('GameReactionTapPage', () => {
     );
 
     const pulseShareBtn = screen.getByTestId('pulse-share-btn');
-    expect(pulseShareBtn).toHaveTextContent('Share score');
+    expect(pulseShareBtn).toHaveTextContent('Share Score');
     fireEvent.click(pulseShareBtn);
     await act(async () => {
       await Promise.resolve();
@@ -460,12 +460,11 @@ describe('GameReactionTapPage', () => {
     const reflexSummary = screen.getByTestId('reflex-summary');
     expect(reflexSummary).toHaveTextContent('Session Complete');
     expect(reflexSummary).toHaveTextContent('R1:');
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(arena).toHaveAttribute('data-fullscreen', 'false');
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
 
-    // 3. Reflex Pause -> Change Mode -> switch to Pulse Ring -> Start -> Pause at 0 score -> End Game exits fullscreen
-    fireEvent.click(screen.getByTestId('arena-start-fullscreen-btn'));
-    fireEvent.click(screen.getByTestId('reaction-start-btn'));
+    // 3. Play Again -> Pause -> Change Mode -> switch to Pulse Ring -> Start -> Pause at 0 score -> End Game exits fullscreen
+    fireEvent.click(screen.getByTestId('reflex-restart-btn'));
     fireEvent.click(screen.getByTestId('reaction-pause-btn'));
     fireEvent.click(screen.getByTestId('reaction-pause-mode-btn'));
     expect(screen.getByTestId('reaction-intro-overlay')).toBeInTheDocument();
@@ -492,8 +491,8 @@ describe('GameReactionTapPage', () => {
     const pulseSummary = screen.getByTestId('pulse-ring-gameover-card');
     expect(pulseSummary).toHaveTextContent('Session Complete');
     expect(screen.queryByTestId('pulse-ring-revive-btn')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(arena).toHaveAttribute('data-fullscreen', 'false');
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
   });
 });
 

@@ -1145,7 +1145,6 @@ export function GameWordSprintPage({
                     onRevive={!manualEnded && status === 'lost' ? handleExtraTryRevive : null}
                     reviveTestId="word-sprint-revive-btn"
                     reviveLabel="Extra Try (+1 Guess)"
-                    onExitFullscreen={handleEndGame}
                     primaryAction={
                       mode === 'daily' ? (
                         <button

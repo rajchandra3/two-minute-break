@@ -546,8 +546,8 @@ describe('GameTileMatchPage', () => {
     fireEvent.click(screen.getByTestId('tile-match-pause-btn'));
     fireEvent.click(screen.getByTestId('tile-match-pause-end-btn'));
     expect(screen.getByTestId('tile-match-win-card')).toHaveTextContent('Session Complete');
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(screen.getByTestId('game-play-arena')).toHaveAttribute('data-fullscreen', 'false');
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
   });
 });
 

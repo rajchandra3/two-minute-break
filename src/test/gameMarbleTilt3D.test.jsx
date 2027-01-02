@@ -653,7 +653,7 @@ describe('GameMarbleTilt3DPage', () => {
 
     // Advance to Stage 2 carrying score
     expect(screen.getByTestId('marble-clear-card')).toHaveTextContent('500 pts');
-    expect(screen.getByTestId('marble-clear-card')).toHaveTextContent('1/3 stars');
+    expect(screen.getByTestId('marble-clear-card')).toHaveTextContent('Stars1/3');
     expect(screen.getByTestId('marble-clear-card')).toHaveTextContent('Personal Best');
     expect(screen.getByTestId('marble-replay-stage-btn')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('marble-clear-next-btn'));

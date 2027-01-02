@@ -1260,7 +1260,6 @@ export function DailyPage() {
                       }
                     : null
                 }
-                onExitFullscreen={handleEndGame}
                 extraActions={
                   <>
                     <ShareScoreButton

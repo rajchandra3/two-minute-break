@@ -28,7 +28,7 @@ export function ShareScoreButton({
   stats = [],
   playerName = '',
   testId = 'share-score-btn',
-  label = 'Share score',
+  label = 'Share Score',
   emphasize,
   className = '',
 }) {

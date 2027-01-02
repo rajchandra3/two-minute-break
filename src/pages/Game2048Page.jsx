@@ -861,7 +861,7 @@ export function Game2048Page() {
                     isNewBest={isNewBest}
                     xpEarned={15}
                     highlights={[
-                      { label: 'High tile', value: String(maxTile) },
+                      { label: 'High Tile', value: String(maxTile) },
                       { label: 'Moves', value: String(moves) },
                     ]}
                     onRevive={!endedManually && history ? handleUndo : null}
@@ -870,7 +870,6 @@ export function Game2048Page() {
                     playAgainTestId="play-again-2048-btn"
                     playAgainLabel="Play Again"
                     onPlayAgain={handleNewGame}
-                    onExitFullscreen={handleEndGame}
                     extraActions={
                       <ShareScoreButton
                         gameId="2048"

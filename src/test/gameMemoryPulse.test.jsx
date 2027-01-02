@@ -367,8 +367,8 @@ describe('GameMemoryPulsePage interactive flows', () => {
     expect(gameoverCard).toHaveTextContent('Session Complete');
     expect(screen.queryByTestId('pulse-second-chance-btn')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(arena).toHaveAttribute('data-fullscreen', 'false');
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
   });
 });
 

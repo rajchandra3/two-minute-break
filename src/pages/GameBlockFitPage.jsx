@@ -1101,7 +1101,6 @@ export function GameBlockFitPage() {
                     playAgainTestId="play-again-block-fit-btn"
                     playAgainLabel="Play Again"
                     onPlayAgain={handleNewGame}
-                    onExitFullscreen={handleEndGame}
                     extraActions={
                       <ShareScoreButton
                         gameId="block-fit"

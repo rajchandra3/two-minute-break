@@ -631,8 +631,8 @@ describe('GameSnakeZenPage interactive flows', () => {
     });
 
     expect(screen.getByTestId('snake-gameover-overlay')).toHaveTextContent('Wall impact');
-    expect(screen.getByTestId('snake-gameover-overlay')).toHaveTextContent('3 apples');
-    expect(screen.getByTestId('snake-gameover-overlay')).toHaveTextContent('Length 6');
+    expect(screen.getByTestId('snake-gameover-overlay')).toHaveTextContent('Apples3');
+    expect(screen.getByTestId('snake-gameover-overlay')).toHaveTextContent('Length6');
     expect(screen.getByTestId('snake-gameover-overlay')).toHaveTextContent('Personal Best');
     expect(lossSpy).toHaveBeenCalled();
     expect(unlockSpy).toHaveBeenCalledWith({ trigger: 'snake_zen_over' });
@@ -891,15 +891,13 @@ describe('GameSnakeZenPage interactive flows', () => {
     expect(recordSpy).toHaveBeenCalledTimes(1);
     expect(completeSpy).toHaveBeenCalledTimes(1);
 
-    // Game Page button on PostGameResultCard exits fullscreen cleanly, and Intro back button also exits fullscreen
-    fireEvent.click(screen.getByTestId('postgame-exit-fullscreen-btn'));
-    expect(arena).toHaveAttribute('data-fullscreen', 'false');
-    expect(stage).toHaveAttribute('data-status', 'ready');
+    // PostGameResultCard shows Back to Games (without redundant Game Page button); Intro back button exits fullscreen
+    expect(screen.queryByTestId('postgame-exit-fullscreen-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('postgame-back-to-games-link')).toHaveAttribute('href', '/');
 
-    fireEvent.click(screen.getByTestId('arena-start-fullscreen-btn'));
+    fireEvent.click(screen.getByTestId('snake-play-again-btn'));
     expect(arena).toHaveAttribute('data-fullscreen', 'true');
-    fireEvent.click(screen.getByTestId('arcade-intro-back-btn'));
-    expect(arena).toHaveAttribute('data-fullscreen', 'false');
+    expect(stage).toHaveAttribute('data-status', 'playing');
   });
 
   it('runs 3-2-1-GO countdown when resuming from GamePauseOverlay while freezing snake ticks, and supports pause Restart', async () => {

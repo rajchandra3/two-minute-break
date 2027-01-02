@@ -1732,8 +1732,8 @@ export function GameSnakeZenPage({ initialMode = 'zen', initialState = null }) {
                     newBestTestId="snake-new-best"
                     xpEarned={gameState.score > 0 ? 15 : 5}
                     highlights={[
-                      { label: 'Apples', value: `${gameState.applesEaten} apples` },
-                      { label: 'Length', value: `Length ${gameState.snake.length}` },
+                      { label: 'Apples', value: String(gameState.applesEaten) },
+                      { label: 'Length', value: String(gameState.snake.length) },
                       { label: 'Mode', value: gameState.mode === 'classic' ? 'Walls' : 'Zen Wrap' },
                     ]}
                     onRevive={
@@ -1749,7 +1749,6 @@ export function GameSnakeZenPage({ initialMode = 'zen', initialState = null }) {
                       cancelCountdown();
                       startRun(gameState.mode);
                     }}
-                    onExitFullscreen={handleEndGame}
                     extraActions={
                       <ShareScoreButton
                         gameId="snake-zen"

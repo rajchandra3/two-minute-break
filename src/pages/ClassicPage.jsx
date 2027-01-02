@@ -1653,7 +1653,6 @@ export function ClassicPage() {
                 playAgainTestId="classic-play-again-btn"
                 playAgainLabel="Play Again"
                 onPlayAgain={handleRestartClassicInFullscreen}
-                onExitFullscreen={handleResetAndExit}
                 extraActions={
                   <ShareScoreButton
                     gameId="color-tile"
