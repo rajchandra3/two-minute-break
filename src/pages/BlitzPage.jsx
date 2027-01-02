@@ -14,10 +14,6 @@ import {
   useGameResumeCountdown,
 } from '../components/GameArcadeLifecycle.jsx';
 import { GameLeaderboard } from '../components/GameLeaderboard.jsx';
-import {
-  MechanicsHudStrip,
-  PickOneOfThreeModal,
-} from '../components/GameMechanicsOverlays.jsx';
 import { GamePageHeader } from '../components/GamePageHeader.jsx';
 import { HowToPlayCard } from '../components/HowToPlayCard.jsx';
 import { PostGameResultCard } from '../components/PostGameResultCard.jsx';
@@ -36,33 +32,14 @@ import {
 } from '../services/analytics.js';
 import { isForbiddenRoundError, startColorTileRound, submitColorTileGuess } from '../services/api.js';
 import { isSoftBlockApiError } from '../services/softBlock.js';
-import {
-  applyColorPerk,
-  bankColorPot,
-  createColorMechanicsState,
-  evaluateColorMatchMechanics,
-  generateLocalRound,
-  spendColorEnergy,
-  submitLocalGuess,
-} from '../services/colorEngine.js';
-import {
-  createGhostRecorder,
-  loadBestGhost,
-  recordGhostSample,
-  sampleGhostDelta,
-  saveGhostIfBest,
-} from '../services/gameFeelMechanics.js';
+import { generateLocalRound, submitLocalGuess } from '../services/colorEngine.js';
 import { requestInterRunBreak } from '../services/h5Ads.js';
 import { readLocalVault, recordLocalBestStreak, spendVaultPowerUp } from '../services/rewardsVault.js';
 import {
   isSoundMuted,
-  playBankPotSound,
   playClickSound,
-  playComboStepSound,
   playLossSound,
   playMissSound,
-  playPerfectTimingSound,
-  playPowerSpikeSound,
   playWinSound,
   setSoundMuted,
 } from '../services/sound.js';
@@ -160,16 +137,6 @@ export function BlitzPage() {
   const [isNewBest, setIsNewBest] = useState(false);
   const [burstTick, setBurstTick] = useState(0);
   const [burstVariant, setBurstVariant] = useState('win');
-  const [mechanics, setMechanics] = useState(() =>
-    createColorMechanicsState({ mode: 'blitz', bestScore })
-  );
-  const [ghostSplit, setGhostSplit] = useState(null);
-  const mechanicsRef = useRef(mechanics);
-  mechanicsRef.current = mechanics;
-  const roundDealtAtRef = useRef(Date.now());
-  const blitzStartedAtRef = useRef(Date.now());
-  const ghostRecorderRef = useRef(createGhostRecorder('color-tile-blitz'));
-  const bestGhostRef = useRef(loadBestGhost('color-tile-blitz'));
   const summaryRecordedRef = useRef(false);
   const completionTrackedRef = useRef(false);
   const xpAwardedRef = useRef(false);
@@ -253,7 +220,6 @@ export function BlitzPage() {
         prefetchedRef.current = null;
         const prefetched = await cached.promise;
         if (phaseRef.current === 'playing') {
-          roundDealtAtRef.current = Date.now();
           setRound(prefetched);
           queueNextBlitzPrefetch(currentStreak);
         }
@@ -262,7 +228,6 @@ export function BlitzPage() {
       try {
         const apiRound = await startColorTileRound({ mode: 'blitz', difficulty });
         if (phaseRef.current === 'playing') {
-          roundDealtAtRef.current = Date.now();
           setRound(apiRound);
           queueNextBlitzPrefetch(currentStreak);
         }
@@ -272,7 +237,6 @@ export function BlitzPage() {
         }
         const local = generateLocalRound({ mode: 'blitz', difficulty });
         if (phaseRef.current === 'playing') {
-          roundDealtAtRef.current = Date.now();
           setRound(local);
           queueNextBlitzPrefetch(currentStreak);
         }
@@ -317,11 +281,6 @@ export function BlitzPage() {
     setTimeLeft(BLITZ_DURATION_SEC);
     setIsPaused(false);
     setIsPausedInFullscreen(false);
-    setMechanics(createColorMechanicsState({ mode: 'blitz', bestScore }));
-    setGhostSplit(null);
-    blitzStartedAtRef.current = Date.now();
-    ghostRecorderRef.current = createGhostRecorder('color-tile-blitz');
-    bestGhostRef.current = loadBestGhost('color-tile-blitz');
     setPhase('playing');
     phaseRef.current = 'playing';
     setFocusMode(true);
@@ -353,7 +312,6 @@ export function BlitzPage() {
       isPausedInFullscreen ||
       isCountingDown ||
       rewarded.modalState.open ||
-      Boolean(mechanics.pendingPerkChoices) ||
       !focusMode
     ) {
       return undefined;
@@ -380,7 +338,6 @@ export function BlitzPage() {
     isCountingDown,
     isPaused,
     isPausedInFullscreen,
-    mechanics.pendingPerkChoices,
     phase,
     rewarded.modalState.open,
   ]);
@@ -470,8 +427,6 @@ export function BlitzPage() {
     if (phase === 'summary') {
       if (!summaryRecordedRef.current) {
         summaryRecordedRef.current = true;
-        saveGhostIfBest(ghostRecorderRef.current, score);
-        bestGhostRef.current = loadBestGhost('color-tile-blitz');
         const firstCompletion = !completionTrackedRef.current;
         const shouldAwardXp = !xpAwardedRef.current;
         xpAwardedRef.current = true;
@@ -624,28 +579,7 @@ export function BlitzPage() {
 
       if (res.correct) {
         const nextStreak = streak + 1;
-        const elapsedMs = Math.max(0, Date.now() - roundDealtAtRef.current);
-        const mechEval = evaluateColorMatchMechanics(mechanicsRef.current, {
-          correct: true,
-          elapsedMs,
-          difficulty: round.difficulty,
-          streak: nextStreak,
-          scoreAfter: score + (res.pointsAwarded || 0),
-          bestScore,
-        });
-        setMechanics(mechEval.state);
-        const extraFromActiveModifiers =
-          mechanicsRef.current?.powerSpike?.active ||
-          (mechanicsRef.current?.synergy?.multiplier || 1) > 1
-            ? mechEval.bonusPoints || 0
-            : 0;
-        const totalAwarded = (res.pointsAwarded || 0) + extraFromActiveModifiers;
         playWinSound(nextStreak);
-        if (mechEval.timing?.tier === 'perfect') {
-          playPerfectTimingSound();
-        } else if ((mechEval.state.combo?.pitchStep || 0) >= 2) {
-          playComboStepSound(mechEval.state.combo.pitchStep);
-        }
         recordLocalBestStreak(nextStreak);
         if (nextStreak === 3 || nextStreak === 5 || nextStreak === 10) {
           setBurstVariant('combo');
@@ -658,38 +592,21 @@ export function BlitzPage() {
           setOutcome('idle');
           setSelectedTileId(null);
         }, 450);
-        const nextTotalScore = score + totalAwarded;
-        setScore(nextTotalScore);
-        const elapsedBlitzSec = Math.max(0.25, (Date.now() - blitzStartedAtRef.current) / 1000);
-        recordGhostSample(ghostRecorderRef.current, elapsedBlitzSec, nextTotalScore);
-        if (bestGhostRef.current) {
-          const split = sampleGhostDelta(bestGhostRef.current, elapsedBlitzSec, nextTotalScore, {
-            unit: 'pts',
-          });
-          if (split?.hasGhost) setGhostSplit(split);
-        }
+        setScore((p) => p + (res.pointsAwarded || 0));
         setStreak(nextStreak);
         setBestStreak((b) => Math.max(b, nextStreak));
         setRoundsWon((w) => w + 1);
         setBonusFlashVariant('win');
         if (nextStreak >= 2) {
           setTimeLeft((t) => t + 2);
-          setBonusFlash(`+${totalAwarded} pts · +2s streak bonus`);
+          setBonusFlash(`+${res.pointsAwarded || 0} pts · +2s streak bonus`);
         } else {
-          setBonusFlash(`+${totalAwarded} pts`);
+          setBonusFlash(`+${res.pointsAwarded || 0} pts`);
         }
         await dealNextRound(nextStreak);
       } else {
         playLossSound();
-        const mechLoss = evaluateColorMatchMechanics(mechanicsRef.current, {
-          correct: false,
-          scoreAfter: score,
-          bestScore,
-        });
-        setMechanics(mechLoss.state);
-        const shieldSaved =
-          mechLoss.shieldConsumed ||
-          (streak > 0 && (vault.shields || 0) > 0 && spendVaultPowerUp('shield'));
+        const shieldSaved = streak > 0 && (vault.shields || 0) > 0 && spendVaultPowerUp('shield');
         if (outcomeTimerRef.current) clearTimeout(outcomeTimerRef.current);
         setSelectedTileId(tileId);
         setOutcome('loss');
@@ -730,37 +647,6 @@ export function BlitzPage() {
     }
   };
   handleSelectTileRef.current = handleSelectTile;
-
-  const handleBankPot = useCallback(() => {
-    const { state: nextMech, banked } = bankColorPot(mechanicsRef.current);
-    if (banked <= 0) return;
-    playBankPotSound();
-    setMechanics(nextMech);
-    setScore((p) => p + banked);
-    setBonusFlashVariant('win');
-    setBonusFlash(`Banked +${banked} pts`);
-  }, []);
-
-  const handleSpendEnergy = useCallback((mode) => {
-    const res = spendColorEnergy(mechanicsRef.current, mode);
-    if (!res.spent) return;
-    setMechanics(res.state);
-    if (mode === 'overdrive') {
-      playPowerSpikeSound();
-      setBonusFlashVariant('win');
-      setBonusFlash('Power Surge active — 2x bonus points');
-    } else {
-      playClickSound();
-      setBonusFlashVariant('win');
-      setBonusFlash('Energy Shield armed');
-    }
-  }, []);
-
-  const handleSelectPerk = useCallback((perk) => {
-    const nextMech = applyColorPerk(mechanicsRef.current, perk);
-    playPerfectTimingSound();
-    setMechanics(nextMech);
-  }, []);
 
   const accuracy = roundsPlayed > 0 ? Math.round((roundsWon / roundsPlayed) * 100) : 0;
   const multiplier = Math.min(2.0, 1 + Math.max(0, streak) * 0.1).toFixed(1);
@@ -1013,25 +899,13 @@ export function BlitzPage() {
         <CelebrationBurst trigger={burstTick} variant={burstVariant} />
         {phase === 'playing' && round ? (
           <div className="sb-play-surface touch-none overscroll-none w-full flex-1 flex flex-col">
-            <MechanicsHudStrip
-              variant="adaptive"
-              combo={mechanics.combo}
-              pot={mechanics.pot}
-              onBankPot={handleBankPot}
-              energy={mechanics.energy}
-              onSpendEnergy={handleSpendEnergy}
-              ghostSplit={ghostSplit}
-              powerSpike={mechanics.powerSpike}
-              pacing={mechanics.pacing}
-              className="mb-1.5"
-            />
             <Board2DLite
               round={round}
               outcome={outcome}
               selectedTileId={selectedTileId}
               pressedTileId={pressedTileId}
               streak={streak}
-              disabled={busy || isPausedInFullscreen || isCountingDown || Boolean(mechanics.pendingPerkChoices)}
+              disabled={busy || isPausedInFullscreen || isCountingDown}
               focusMode={true}
               onSelectTile={handleSelectTile}
             />
@@ -1055,22 +929,6 @@ export function BlitzPage() {
           </div>
         )}
       </FocusArenaOverlay>
-
-      <PickOneOfThreeModal
-        open={Boolean(
-          focusMode &&
-            phase === 'playing' &&
-            !isPausedInFullscreen &&
-            !isCountingDown &&
-            mechanics.pendingPerkChoices
-        )}
-        options={mechanics.pendingPerkChoices || []}
-        ownedPerks={mechanics.ownedPerks || []}
-        onSelect={handleSelectPerk}
-        title="Blitz Upgrade"
-        subtitle="Pick one run perk — timer pauses while choosing"
-        variant="adaptive"
-      />
 
       <RewardedVideoModal
         open={rewarded.modalState.open}
